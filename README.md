@@ -55,6 +55,9 @@ markbrowse --css ./my-theme.css
 # Render raw HTML in markdown (only for content you trust; also re-enables
 # javascript:/data: link targets that are filtered by default)
 markbrowse --raw-html
+
+# Hide directories by name, anywhere in the tree (repeat the flag per name)
+markbrowse --ignore node_modules --ignore _templates .
 ```
 
 Open `http://localhost:8080` in your browser. If the requested port is busy,
@@ -93,6 +96,9 @@ do this for content you trust, since it re-enables both.
   --css path    Path to custom CSS file (replaces built-in stylesheet)
   --raw-html    Render raw HTML in markdown unescaped and allow
                 javascript:/data: URLs (only for content you trust)
+  --ignore name Directory name to hide from the sidebar, listings, direct
+                URLs and wikilinks (repeatable; exact, case-insensitive
+                segment match, no globs or paths)
   --version     Print version and exit
 ```
 

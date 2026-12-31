@@ -160,7 +160,7 @@ func TestRenderGolden(t *testing.T) {
 		{"rawhtml", true},
 	} {
 		t.Run(mode.name, func(t *testing.T) {
-			md := newMarkdownConverter("testdata", mode.allowRawHTML)
+			md := newMarkdownConverter("testdata", mode.allowRawHTML, nil)
 
 			for name, src := range syntheticCases {
 				t.Run(name, func(t *testing.T) {

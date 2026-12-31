@@ -26,6 +26,10 @@ type fileHandler struct {
 	root      string
 	md        *markdownConverter
 	customCSS string
+	// ignore holds normalised directory names passed with --ignore. A name
+	// matches anywhere in the tree and is hidden everywhere a VCS directory
+	// is: sidebar, listings, direct URLs and the wikilink index.
+	ignore map[string]bool
 
 	treeMu   sync.Mutex
 	treeJSON []byte
@@ -165,6 +169,57 @@ func hasVCSSegment(urlPath string) bool {
 	return false
 }
 
+// normalizeIgnoredName folds an --ignore value the same way isVCSName folds
+// filesystem names: case-insensitive, trailing dots and spaces stripped so
+// the Windows/NTFS aliases of a directory are hidden too.
+func normalizeIgnoredName(name string) string {
+	return strings.ToLower(strings.TrimRight(name, ". "))
+}
+
+// ignoredDirSet turns the repeatable --ignore values into the lookup set the
+// handler checks. Empty names are dropped; nil when nothing was passed so the
+// VCS-only behaviour is unchanged.
+func ignoredDirSet(names []string) map[string]bool {
+	if len(names) == 0 {
+		return nil
+	}
+	set := make(map[string]bool, len(names))
+	for _, name := range names {
+		if n := normalizeIgnoredName(name); n != "" {
+			set[n] = true
+		}
+	}
+	return set
+}
+
+// isIgnoredDir reports whether name is hidden by policy: a VCS metadata
+// directory or a directory named by --ignore anywhere in the tree.
+func isIgnoredDir(name string, ignore map[string]bool) bool {
+	if isVCSName(name) {
+		return true
+	}
+	return ignore[normalizeIgnoredName(name)]
+}
+
+// hiddenName reports whether a single directory name is hidden for this
+// handler. Exact, case-insensitive segment match only; no globs or paths.
+func (h *fileHandler) hiddenName(name string) bool {
+	return isIgnoredDir(name, h.ignore)
+}
+
+// hiddenSegment reports whether any "/"-separated segment of a URL path or
+// slash-separated filesystem path is hidden. Keeping one predicate for both
+// the VCS rule and --ignore means the four enforcement points (ServeHTTP,
+// symlink targets, sidebar walk, wikilink index) cannot drift apart.
+func (h *fileHandler) hiddenSegment(slashPath string) bool {
+	for _, seg := range strings.Split(slashPath, "/") {
+		if h.hiddenName(seg) {
+			return true
+		}
+	}
+	return false
+}
+
 // underRoot reports whether p is root itself or beneath it. filepath.Rel
 // avoids the classic prefix bug (root "/tmp/vault" matching "/tmp/vault-x")
 // and behaves correctly when root is "/" on either separator style.
@@ -214,7 +269,7 @@ func (h *fileHandler) resolveContained(fsPath string) (string, bool) {
 	// A symlink with a clean name can still land inside a VCS dir
 	// (notes.md -> .git/config.md); apply the same policy to the target.
 	if rel, err := filepath.Rel(root, resolved); err == nil {
-		if hasVCSSegment("/" + filepath.ToSlash(rel)) {
+		if h.hiddenSegment("/" + filepath.ToSlash(rel)) {
 			return "", false
 		}
 	}
@@ -269,9 +324,9 @@ func (h *fileHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// VCS directories are never served; 404 (not 403) so the response does
-	// not confirm whether the directory exists.
-	if hasVCSSegment(relPath) {
+	// VCS and --ignore directories are never served; 404 (not 403) so the
+	// response does not confirm whether the directory exists.
+	if h.hiddenSegment(relPath) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
@@ -471,6 +526,12 @@ func (h *fileHandler) serveDirectory(w http.ResponseWriter, r *http.Request, roo
 	var dirEntries []entryInfo
 	for _, e := range entries {
 		name := e.Name()
+		// Ignored and VCS directories are not listed, matching the sidebar
+		// and the ServeHTTP 404. Files keep their names even when a name is
+		// also on the ignore list: --ignore hides directories only.
+		if e.IsDir() && h.hiddenName(name) {
+			continue
+		}
 		url := path.Join(relPath, name)
 		if e.IsDir() {
 			url += "/"
@@ -711,10 +772,11 @@ func (h *fileHandler) treeJSONCached() ([]byte, string) {
 		if err != nil {
 			return nil
 		}
-		// VCS directories are never listed in the sidebar, even when they
-		// contain markdown. The root itself is exempt so `markbrowse .git`
+		// VCS and --ignore directories are never listed in the sidebar, even
+		// when they contain markdown; skipping them here also saves walking
+		// their whole subtree. The root itself is exempt so `markbrowse .git`
 		// (serving a VCS dir deliberately) keeps working.
-		if walkPath != h.root && d.IsDir() && isVCSName(d.Name()) {
+		if walkPath != h.root && d.IsDir() && h.hiddenName(d.Name()) {
 			return filepath.SkipDir
 		}
 		// Dot directories are walked like any other so they appear in the

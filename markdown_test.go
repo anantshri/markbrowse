@@ -8,7 +8,7 @@ import (
 
 func TestMarkdownConvert(t *testing.T) {
 	dir := t.TempDir()
-	md := newMarkdownConverter(dir, false)
+	md := newMarkdownConverter(dir, false, nil)
 
 	tests := []struct {
 		name  string
@@ -41,7 +41,7 @@ func TestWikilinkResolution(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "target.md"), []byte("# Target"), 0644)
 	os.WriteFile(filepath.Join(dir, "notes", "deep.md"), []byte("# Deep"), 0644)
 
-	md := newMarkdownConverter(dir, false)
+	md := newMarkdownConverter(dir, false, nil)
 
 	got, err := md.convert([]byte("see [[target]] for info"))
 	if err != nil {
@@ -62,7 +62,7 @@ func TestWikilinkResolution(t *testing.T) {
 
 func TestBrokenWikilink(t *testing.T) {
 	dir := t.TempDir()
-	md := newMarkdownConverter(dir, false)
+	md := newMarkdownConverter(dir, false, nil)
 
 	got, err := md.convert([]byte("see [[nonexistent]] for info"))
 	if err != nil {
@@ -84,7 +84,7 @@ func contains(s, substr string) bool {
 
 func TestFrontMatterRenderedAsTable(t *testing.T) {
 	dir := t.TempDir()
-	md := newMarkdownConverter(dir, false)
+	md := newMarkdownConverter(dir, false, nil)
 
 	src := "---\ntitle: Case Assignment Memo\nclassification: Internal Use Only\ncase_id: BBT-2026-001\n---\n\n# ByteBrew\n\nBody text."
 	got, err := md.convert([]byte(src))
@@ -116,7 +116,7 @@ func TestFrontMatterRenderedAsTable(t *testing.T) {
 
 func TestNoFrontMatterNoTable(t *testing.T) {
 	dir := t.TempDir()
-	md := newMarkdownConverter(dir, false)
+	md := newMarkdownConverter(dir, false, nil)
 
 	got, err := md.convert([]byte("# Just a heading\n\nText."))
 	if err != nil {
@@ -129,7 +129,7 @@ func TestNoFrontMatterNoTable(t *testing.T) {
 
 func TestFrontMatterValueTypes(t *testing.T) {
 	dir := t.TempDir()
-	md := newMarkdownConverter(dir, false)
+	md := newMarkdownConverter(dir, false, nil)
 
 	src := "---\ndraft: false\ncount: 42\ntags:\n  - one\n  - two\n---\n\n# H\n"
 	got, err := md.convert([]byte(src))
@@ -149,7 +149,7 @@ func TestFrontMatterValueTypes(t *testing.T) {
 
 func TestFrontMatterHTMLEscaping(t *testing.T) {
 	dir := t.TempDir()
-	md := newMarkdownConverter(dir, false)
+	md := newMarkdownConverter(dir, false, nil)
 
 	src := "---\ntitle: \"<script>alert(1)</script>\"\n---\n\n# H\n"
 	got, err := md.convert([]byte(src))
@@ -166,7 +166,7 @@ func TestFrontMatterHTMLEscaping(t *testing.T) {
 
 func TestMetaTitle(t *testing.T) {
 	dir := t.TempDir()
-	md := newMarkdownConverter(dir, false)
+	md := newMarkdownConverter(dir, false, nil)
 
 	if got := md.metaTitleOf([]byte("---\ntitle: Hello World\n---\n\n# H")); got != "Hello World" {
 		t.Errorf("metaTitleOf = %q, want Hello World", got)
@@ -188,7 +188,7 @@ func TestWikilinkResolvesInDotDirs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	md := newMarkdownConverter(dir, false)
+	md := newMarkdownConverter(dir, false, nil)
 	got, err := md.convert([]byte("see [[hidden]]"))
 	if err != nil {
 		t.Fatalf("convert error: %v", err)
@@ -209,7 +209,7 @@ func min(a, b int) int {
 
 func TestRawHTMLSuppressedByDefault(t *testing.T) {
 	dir := t.TempDir()
-	md := newMarkdownConverter(dir, false)
+	md := newMarkdownConverter(dir, false, nil)
 
 	inputs := []string{
 		"<script>alert(1)</script>",
@@ -234,7 +234,7 @@ func TestRawHTMLSuppressedByDefault(t *testing.T) {
 
 func TestDangerousURLsNeutralizedByDefault(t *testing.T) {
 	dir := t.TempDir()
-	md := newMarkdownConverter(dir, false)
+	md := newMarkdownConverter(dir, false, nil)
 
 	inputs := []string{
 		"[x](javascript:alert(document.domain))",
@@ -258,7 +258,7 @@ func TestDangerousURLsNeutralizedByDefault(t *testing.T) {
 
 func TestSafeDataURLsStillRender(t *testing.T) {
 	dir := t.TempDir()
-	md := newMarkdownConverter(dir, false)
+	md := newMarkdownConverter(dir, false, nil)
 
 	// goldmark's IsDangerousURL deliberately allows the image data-URL subset;
 	// this test documents that boundary so a future dep bump that changes it
@@ -274,7 +274,7 @@ func TestSafeDataURLsStillRender(t *testing.T) {
 
 func TestSafeURLsUnaffected(t *testing.T) {
 	dir := t.TempDir()
-	md := newMarkdownConverter(dir, false)
+	md := newMarkdownConverter(dir, false, nil)
 
 	inputs := map[string]string{
 		"[x](https://example.com)": `href="https://example.com"`,
@@ -297,7 +297,7 @@ func TestSafeURLsUnaffected(t *testing.T) {
 
 func TestAutolinkDangerousSchemeFiltered(t *testing.T) {
 	dir := t.TempDir()
-	md := newMarkdownConverter(dir, false)
+	md := newMarkdownConverter(dir, false, nil)
 
 	// Autolinks go through a separate gate (html.go renderAutoLink), so cover
 	// them explicitly.
@@ -312,7 +312,7 @@ func TestAutolinkDangerousSchemeFiltered(t *testing.T) {
 
 func TestRawHTMLOptIn(t *testing.T) {
 	dir := t.TempDir()
-	md := newMarkdownConverter(dir, true)
+	md := newMarkdownConverter(dir, true, nil)
 
 	got, err := md.convert([]byte("<b>bold</b>"))
 	if err != nil {
@@ -325,7 +325,7 @@ func TestRawHTMLOptIn(t *testing.T) {
 
 func TestInlineHTMLTextPreserved(t *testing.T) {
 	dir := t.TempDir()
-	md := newMarkdownConverter(dir, false)
+	md := newMarkdownConverter(dir, false, nil)
 
 	// Suppressed tags must not eat the text between them.
 	got, err := md.convert([]byte("<b>bold</b>"))
@@ -342,7 +342,7 @@ func TestInlineHTMLTextPreserved(t *testing.T) {
 
 func TestGFMFeaturesSurviveWithoutUnsafe(t *testing.T) {
 	dir := t.TempDir()
-	md := newMarkdownConverter(dir, false)
+	md := newMarkdownConverter(dir, false, nil)
 
 	got, err := md.convert([]byte("> [!NOTE]\n> hi\n\n```mermaid\ngraph TD; A-->B;\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n- [ ] task\n\n~~gone~~\n"))
 	if err != nil {

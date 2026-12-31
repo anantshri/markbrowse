@@ -6,6 +6,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **`--ignore <dir-name>`**. Repeatable flag that hides named directories
+  anywhere in the tree from the sidebar, directory listings, direct URLs and
+  the wikilink index — the same four places the hardcoded `.git`/`.hg`/`.svn`/
+  `.bzr` rule already applies. Matching is an exact, case-insensitive segment
+  name: `--ignore _templates` hides `_templates/` but not `my_templates/`,
+  and no globs or paths are accepted. With no `--ignore` passed, behaviour is
+  unchanged. The sidebar tree walk also skips ignored subtrees outright, so a
+  large `node_modules/` is no longer walked on every rebuild.
+
 ## [0.4.0] - 2026-09-20
 
 ### Added

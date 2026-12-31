@@ -66,7 +66,7 @@ func TestBuildBreadcrumbs(t *testing.T) {
 }
 
 func TestBuildFileIndex(t *testing.T) {
-	idx := buildFileIndex("testdata")
+	idx := buildFileIndex("testdata", nil)
 	if len(idx) == 0 {
 		t.Fatal("buildFileIndex returned empty index")
 	}
@@ -88,7 +88,7 @@ func TestBuildFileIndexIncludesDotDirs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	idx := buildFileIndex(dir)
+	idx := buildFileIndex(dir, nil)
 	if p, ok := idx["secret"]; !ok || p != "/.vault/secret.md" {
 		t.Errorf("idx[secret] = %q, ok=%v, want /.vault/secret.md", p, ok)
 	}
@@ -224,7 +224,7 @@ func TestServeHTTPForbiddenOnUnreadableFile(t *testing.T) {
 	// Ensure cleanup can still remove the file.
 	defer os.Chmod(secret, 0o644)
 
-	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false)}
+	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false, nil)}
 	req := httptest.NewRequest(http.MethodGet, "/secret.md", nil)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -323,7 +323,7 @@ func TestServeMarkdownETagNotModified(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "doc.md"), []byte("# Doc\n\ncontent"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false)}
+	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false, nil)}
 
 	req := httptest.NewRequest(http.MethodGet, "/doc.md", nil)
 	rec := httptest.NewRecorder()
@@ -443,7 +443,7 @@ func TestCurrentPathNamesTheRenderedFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false)}
+	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false, nil)}
 
 	for _, tc := range []struct {
 		name string
@@ -560,7 +560,7 @@ func TestServeDirectoryParentRowLink(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, "sub", "nested"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false)}
+	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false, nil)}
 
 	// First-level directory: the parent row must link to the root, never to the
 	// "//" protocol-relative URL that browsers resolve against another host.
@@ -594,7 +594,7 @@ func TestServeDirectoryListingAndIndex(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, "sub"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false)}
+	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false, nil)}
 
 	// Plain listing: dirs first, parent row present, tablesort included.
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
@@ -645,7 +645,7 @@ func TestServeDirectoryForbiddenOnUnreadableDir(t *testing.T) {
 	}
 	defer os.Chmod(blocked, 0o755)
 
-	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false)}
+	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false, nil)}
 	req := httptest.NewRequest(http.MethodGet, "/blocked/", nil)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -660,7 +660,7 @@ func TestServeMarkdownTitleFromFrontMatter(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "doc.md"), []byte("---\ntitle: Custom Title\n---\n\n# Heading"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false)}
+	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false, nil)}
 
 	req := httptest.NewRequest(http.MethodGet, "/doc.md", nil)
 	rec := httptest.NewRecorder()
@@ -678,7 +678,7 @@ func TestServeMarkdownEscapesScriptTag(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "evil.md"), []byte("# Evil\n\n<script>alert(document.cookie)</script>\n\n<img src=x onerror=\"alert(1)\">\n\n[click](javascript:alert(document.domain))\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false)}
+	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false, nil)}
 
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/evil.md", nil))
@@ -805,7 +805,7 @@ func TestServeHTTPRejectsSymlinkEscape(t *testing.T) {
 	if err := os.Symlink(filepath.Join(outside, "secret.md"), filepath.Join(dir, "leak.md")); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
-	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false)}
+	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false, nil)}
 
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/leak.md", nil))
@@ -819,7 +819,7 @@ func TestServeHTTPRejectsSymlinkDirEscape(t *testing.T) {
 	if err := os.Symlink("/etc", filepath.Join(dir, "etcdir")); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
-	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false)}
+	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false, nil)}
 
 	for _, p := range []string{"/etcdir/", "/etcdir/hostname"} {
 		rec := httptest.NewRecorder()
@@ -838,7 +838,7 @@ func TestServeHTTPAllowsSymlinkInsideRoot(t *testing.T) {
 	if err := os.Symlink(filepath.Join(dir, "real.md"), filepath.Join(dir, "alias.md")); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
-	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false)}
+	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false, nil)}
 
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/alias.md", nil))
@@ -858,7 +858,7 @@ func TestServeHTTPRootItselfSymlinked(t *testing.T) {
 	if err := os.Symlink(real, link); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
-	h := &fileHandler{root: link, md: newMarkdownConverter(link, false)}
+	h := &fileHandler{root: link, md: newMarkdownConverter(link, false, nil)}
 
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/doc.md", nil))
@@ -876,7 +876,7 @@ func TestServeDirectoryIndexSymlinkEscape(t *testing.T) {
 	if err := os.Symlink(filepath.Join(outside, "secret.md"), filepath.Join(dir, "README.md")); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
-	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false)}
+	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false, nil)}
 
 	// Directory view falls through to the listing, not the escaped file.
 	rec := httptest.NewRecorder()
@@ -898,7 +898,7 @@ func TestServeDirectoryIndexSymlinkEscape(t *testing.T) {
 
 func TestServeHTTPNotFoundUnchanged(t *testing.T) {
 	dir := t.TempDir()
-	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false)}
+	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false, nil)}
 
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/missing.md", nil))
@@ -936,7 +936,7 @@ func TestServeHTTPBlocksVCSDirs(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false)}
+	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false, nil)}
 
 	for _, p := range []string{
 		"/.git/config", "/.git/", "/.git/notes.md",
@@ -970,7 +970,7 @@ func TestServeHTTPBlocksVCSThroughSymlink(t *testing.T) {
 	if err := os.Symlink(filepath.Join(dir, ".git", "config.md"), filepath.Join(dir, "notes.md")); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
-	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false)}
+	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false, nil)}
 
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/notes.md", nil))
@@ -994,7 +994,7 @@ func TestBuildFileIndexSkipsVCSDirs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	idx := buildFileIndex(dir)
+	idx := buildFileIndex(dir, nil)
 	if _, ok := idx["hook"]; ok {
 		t.Error(".git/hook.md must not be wikilink-indexed")
 	}

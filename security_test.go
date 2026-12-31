@@ -37,7 +37,7 @@ func securityVault(t *testing.T) *fileHandler {
 			t.Fatal(err)
 		}
 	}
-	return &fileHandler{root: dir, md: newMarkdownConverter(dir, false)}
+	return &fileHandler{root: dir, md: newMarkdownConverter(dir, false, nil)}
 }
 
 func get(t *testing.T, h *fileHandler, url string) *httptest.ResponseRecorder {
@@ -203,7 +203,7 @@ func TestMermaidScriptCarriesTheNonce(t *testing.T) {
 		[]byte("# D\n\n```mermaid\ngraph TD;\n A-->B;\n```\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false)}
+	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false, nil)}
 
 	rec := get(t, h, "/d.md")
 	body := rec.Body.String()
@@ -231,7 +231,7 @@ func TestMarkdownSizeLimit(t *testing.T) {
 	if err := os.Truncate(big, maxMarkdownBytes+1); err != nil {
 		t.Fatal(err)
 	}
-	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false)}
+	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false, nil)}
 
 	if rec := get(t, h, "/big.md"); rec.Code != http.StatusRequestEntityTooLarge {
 		t.Errorf("oversized markdown = %d, want 413", rec.Code)
@@ -297,7 +297,7 @@ func TestAbsoluteSymlinkInsideRootStillServed(t *testing.T) {
 		}
 	}
 
-	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false)}
+	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false, nil)}
 
 	for _, tc := range []struct {
 		url  string
@@ -332,7 +332,7 @@ func TestSymlinkRewritingIsBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false)}
+	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false, nil)}
 	done := make(chan int, 1)
 	go func() { done <- get(t, h, "/a.md").Code }()
 	select {
@@ -397,7 +397,7 @@ func TestServedDirectoryIsNotHeldOpen(t *testing.T) {
 		}
 	}
 
-	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false)}
+	h := &fileHandler{root: dir, md: newMarkdownConverter(dir, false, nil)}
 	for _, url := range []string{"/README.md", "/", "/sub/", "/pic.png", "/nope.md"} {
 		if rec := get(t, h, url); rec.Code == 0 {
 			t.Fatalf("GET %s produced no response", url)
