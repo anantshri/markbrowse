@@ -46,7 +46,7 @@ type markdownConverter struct {
 // are built separately and driven by convert below. Extensions split along the
 // same line, which is why each one contributes a parser half and a renderer
 // half here.
-func newMarkdownConverter(rootDir string, allowRawHTML bool) *markdownConverter {
+func newMarkdownConverter(rootDir string, allowRawHTML bool, ignore map[string]bool) *markdownConverter {
 	p := parser.New(
 		parser.WithExtensions(
 			extension.GFMParser,
@@ -66,7 +66,7 @@ func newMarkdownConverter(rootDir string, allowRawHTML bool) *markdownConverter 
 			extension.GFMHTMLRenderer,
 			mermaid.NewHTMLRenderer(),
 			alerts.NewHTMLRenderer(alertIcons),
-			wikilink.NewHTMLRenderer(&wikilinkResolver{rootDir: rootDir}),
+			wikilink.NewHTMLRenderer(&wikilinkResolver{rootDir: rootDir, ignore: ignore}),
 			frontmatter.NewHTMLRenderer(),
 		),
 	}
@@ -183,16 +183,17 @@ var bufPool = sync.Pool{
 // fileIndex maps lowercase file stems to their URL paths.
 type fileIndex map[string]string
 
-func buildFileIndex(rootDir string) fileIndex {
+func buildFileIndex(rootDir string, ignore map[string]bool) fileIndex {
 	idx := make(fileIndex)
 	filepath.WalkDir(rootDir, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return nil
 		}
-		// VCS directories are never indexed (matching the sidebar and the
-		// ServeHTTP block), so a .md inside .git is not wikilink-reachable.
-		// The root itself is exempt so `markbrowse .git` keeps working.
-		if path != rootDir && d.IsDir() && isVCSName(d.Name()) {
+		// VCS and --ignore directories are never indexed (matching the
+		// sidebar and the ServeHTTP block), so a .md inside .git or an
+		// ignored directory is not wikilink-reachable. The root itself is
+		// exempt so `markbrowse .git` keeps working.
+		if path != rootDir && d.IsDir() && isIgnoredDir(d.Name(), ignore) {
 			return filepath.SkipDir
 		}
 		// Dot directories are indexed too, mirroring serveTreeJSON, so
@@ -222,6 +223,7 @@ func buildFileIndex(rootDir string) fileIndex {
 
 type wikilinkResolver struct {
 	rootDir string
+	ignore  map[string]bool
 
 	once sync.Once
 	idx  fileIndex
@@ -232,7 +234,7 @@ type wikilinkResolver struct {
 // deferred until a [[wikilink]] actually needs resolution.
 func (r *wikilinkResolver) index() fileIndex {
 	r.once.Do(func() {
-		r.idx = buildFileIndex(r.rootDir)
+		r.idx = buildFileIndex(r.rootDir, r.ignore)
 	})
 	return r.idx
 }

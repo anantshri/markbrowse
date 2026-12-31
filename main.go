@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -32,11 +33,23 @@ func getVersion() string {
 // --listen 0.0.0.0 (or another address).
 const defaultListenHost = "127.0.0.1"
 
+// stringList collects a flag that may be repeated, one value per occurrence.
+type stringList []string
+
+func (s *stringList) String() string { return strings.Join(*s, ",") }
+
+func (s *stringList) Set(value string) error {
+	*s = append(*s, value)
+	return nil
+}
+
 func main() {
 	port := flag.Int("port", 8080, "port to listen on")
 	listenHost := flag.String("listen", defaultListenHost, "IP or hostname to bind (e.g. 0.0.0.0 to expose on the network)")
 	cssPath := flag.String("css", "", "path to custom CSS file (replaces built-in stylesheet)")
 	rawHTML := flag.Bool("raw-html", false, "render raw HTML in markdown unescaped and allow javascript:/data: URLs (only for content you trust)")
+	var ignoreDirs stringList
+	flag.Var(&ignoreDirs, "ignore", "directory name to hide from the sidebar, listings, URLs and wikilinks (repeatable; matches anywhere in the tree)")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
 
@@ -76,9 +89,11 @@ func main() {
 		log.Fatal(err)
 	}
 
+	ignore := ignoredDirSet(ignoreDirs)
 	h := &fileHandler{
 		root:      rootDir,
-		md:        newMarkdownConverter(rootDir, *rawHTML),
+		md:        newMarkdownConverter(rootDir, *rawHTML, ignore),
+		ignore:    ignore,
 		customCSS: customCSS,
 	}
 
